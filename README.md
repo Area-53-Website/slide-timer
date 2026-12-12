@@ -1,77 +1,133 @@
-# Slide Timer: a PowerPoint add-in
+# Slide Timer for PowerPoint
 
-A countdown timer that sits on a slide, both while you edit and during Slide Show. At zero it plays a soft chime. It chimes again every 5 seconds, each time louder than the last, until someone presses **Stop**.
+A countdown timer that sits on a slide, both while you edit and during Slide Show. When time runs out it plays a soft chime. It chimes again every 5 seconds, louder each time, until someone presses **Stop**.
 
-## What's in this folder
+**Try it in your browser first:** [area-53-website.github.io/slide-timer/timer.html](https://area-53-website.github.io/slide-timer/timer.html)
+
+---
+
+## Add it to your PowerPoint
+
+You only need one file, **`manifest.xml`**. It tells PowerPoint where the timer lives online. There's nothing to install and nothing to pay for.
+
+### Step 1: Download `manifest.xml`
+
+Right-click this link and choose **Save link as…** (or **Download linked file** on a Mac):
+
+**[manifest.xml](https://area-53-website.github.io/slide-timer/manifest.xml)**
+
+Keep the name `manifest.xml`. If you click the link instead, your browser just shows the file's text. That's fine too: press **Ctrl+S** (or **Cmd+S** on a Mac) to save it.
+
+### Step 2: Load it into PowerPoint
+
+Pick the version of PowerPoint you use.
+
+#### PowerPoint for Windows
+
+About 5 minutes, one time only. PowerPoint for Windows loads custom add-ins from a shared folder, so you'll make a folder on your own computer and share it with yourself.
+
+**A. Make and share a folder**
+
+1. Create a folder, for example `C:\SlideTimer`, and move `manifest.xml` into it. Put it straight into that folder, not inside another folder.
+2. Right-click the folder → **Properties** → **Sharing** tab → **Share…**
+3. Your own account is already listed. Click **Share**.
+   - If Windows asks about *network discovery and file sharing*, choose **No, make the network that I am connected to a private network**.
+4. Windows shows a path such as `\\YOUR-PC-NAME\SlideTimer`. Click **copy**, then click **Done**.
+
+**B. Tell PowerPoint about the folder**
+
+1. In PowerPoint: **File** → **Options** → **Trust Center** (in the left column) → **Trust Center Settings…**
+2. Click **Trusted Add-in Catalogs** in the left column.
+3. Paste the path into **Catalog Url**. It must start with `\\`, because a `C:\…` path won't work here.
+4. Click **Add catalog**, then tick **Show in Menu** on the new row.
+5. Click **OK**, then **OK** again.
+6. **Close PowerPoint completely and reopen it.**
+
+> Skip the **Add-ins** page and its **Manage** dropdown in PowerPoint Options. Those are for a different, older kind of add-in, and Slide Timer never appears there.
+
+**C. Insert the timer**
+
+1. Open a presentation. On the **Home** tab, click **Add-ins** at the far right of the ribbon, then **More Add-ins**.
+   - You might instead see **Insert** → **Get Add-ins** or **My Add-ins**. Or type `add-ins` into PowerPoint's search box at the top. Any of these opens the same window.
+2. Click the **SHARED FOLDER** tab → **Slide Timer** → **Add**.
+
+#### PowerPoint for Mac
+
+1. In Finder, press **Cmd+Shift+G**, paste the path below, and press Return:
+   `~/Library/Containers/com.microsoft.Powerpoint/Data/Documents/`
+2. If there's no folder named `wef`, create one. Move `manifest.xml` into the `wef` folder.
+3. Quit PowerPoint completely (**Cmd+Q**) and reopen it.
+4. **Insert** → **Add-ins** → **My Add-ins**. Slide Timer is listed under *Developer Add-ins*.
+
+#### PowerPoint on the web (office.com)
+
+1. Open a presentation in PowerPoint on the web.
+2. **Home** → **Add-ins** → **More Add-ins**.
+3. Click the **MY ADD-INS** tab → **Upload My Add-in** (top right) → **Browse…** → choose `manifest.xml` → **Upload**.
+
+Your browser remembers it. If you clear your browser data or use a different browser, upload it again.
+
+#### Everyone in your organization at once (Microsoft 365 admins)
+
+With this option nobody has to do the steps above, and shared presentations keep working on every assigned PC.
+
+1. Open the Microsoft 365 admin center → **Settings** → **Integrated apps** → **Upload custom apps**.
+2. Choose **Office Add-in**, then either **Provide link to manifest file** and paste `https://area-53-website.github.io/slide-timer/manifest.xml`, or upload the file.
+3. Choose who gets it (everyone, or specific people or groups) and finish the wizard.
+
+It can take a few hours to appear. People then find it under **Home** → **Add-ins** → **More Add-ins** → **ADMIN MANAGED**.
+
+---
+
+## Using the timer
+
+- **Place it:** after you insert it, drag the box where you want it and resize it like a picture. A top corner works well. The numbers grow and shrink to fit.
+- **Set it up:** click the **sliders** button to set the time and choose the sound, starting volume, how much louder each chime gets, how often it rings, and the colours. Your choices are saved in the presentation.
+- **Start and pause:** click the numbers or the ▶ button. **+1** and **−1** add or remove a minute, and ⟲ resets.
+- **Show it on several slides:** copy the timer (Ctrl+C / Cmd+C) and paste it onto other slides. All the copies show the same countdown and only one copy rings.
+- **In Slide Show:** the buttons appear when you point at the timer.
+- **When time is up:** click anywhere on the timer, press **Stop**, or press Space. **+1 min** snoozes it.
+
+**Default alarm:** the first chime plays at 20% volume. It chimes again every 5 seconds, 15% louder each time, and reaches full volume after 30 seconds. It keeps going until stopped, but as a safety net it stops on its own after 10 minutes. You can change all of this, including setting it to never stop on its own.
+
+---
+
+## Good to know
+
+- **Click inside the timer once to switch sound on.** PowerPoint, like web browsers, won't play sound from an add-in until you've clicked inside it. Pressing play counts. If the timer shows *Click to turn on sound*, click it once.
+- **Click back on the slide before using the arrow keys.** After you click the timer, the keyboard talks to the timer, not PowerPoint. Click once on the slide outside the timer, and the arrow keys and clicker move slides again.
+- **It needs internet** when the presentation opens, because the timer loads from this website.
+- **Full volume** means as loud as the computer's own volume is set.
+
+### Sharing presentations that have a timer
+
+A saved presentation contains a link to the add-in, not the add-in itself. On a computer that doesn't have Slide Timer set up, the slide shows a still picture of the timer. Everything else in the presentation works normally.
+
+To get a working timer there, set up Slide Timer on that computer using the steps above, or have your admin deploy it to everyone. If the timer still shows as a picture afterwards, delete it and insert a fresh one from that computer's **Add-ins** window.
+
+---
+
+## Troubleshooting
+
+| What you see | What to do |
+|---|---|
+| No **SHARED FOLDER** tab, or it's empty (Windows) | Check that the catalog path starts with `\\` and that **Show in Menu** is ticked. Then restart PowerPoint completely, and click **Refresh** in the Add-ins window. |
+| Slide Timer still isn't listed | Make sure `manifest.xml` is directly inside the shared folder and isn't named `manifest.xml.txt`. In File Explorer, turn on **View** → **Show** → **File name extensions** to check. |
+| The timer box is blank or shows an error | Check your internet connection, then open [the timer page](https://area-53-website.github.io/slide-timer/timer.html) in a browser to confirm the site is up. |
+| No sound | Click inside the timer once, check the computer's volume, and try **Play loudest** in the timer's settings. |
+| The arrow keys stopped changing slides | Click once on the slide, outside the timer. |
+
+---
+
+## For whoever looks after this repository
+
+- **Hosting:** the timer runs from GitHub Pages (**Settings** → **Pages**, deploying from the `main` branch, `/ (root)` folder). That's what makes it available at `https://area-53-website.github.io/slide-timer/`.
+- **Updates:** edit `timer.html` and commit to `main`. The change goes live for everyone within a few minutes, and nobody has to reinstall.
+- **Keep the address and the ID the same.** If the repository is renamed or moved, the web address changes. Then update the 4 addresses in `manifest.xml`, and everyone has to load the new manifest. Never change the `<Id>` in `manifest.xml`, or existing presentations lose their timer.
+- **Public repository:** GitHub Pages is free for public repositories, and nothing in these files is private.
 
 | File | What it is |
 |---|---|
-| `timer.html` | The timer itself: one web page that PowerPoint shows inside the slide |
-| `assets/` | Icons PowerPoint shows in its add-in menu |
-| `manifest.xml` | The small file that tells PowerPoint where the timer lives online |
-
-PowerPoint add-ins are web pages, so `timer.html` and `assets/` have to be online at an `https://` address. The `manifest.xml` file stays with you; it's what you load into PowerPoint.
-
----
-
-## Step 1: Put the timer online (free, about 10 minutes)
-
-These steps use **GitHub Pages**, which is free. Any website that serves files over `https://` also works.
-
-1. Create a free account at github.com, or sign in.
-2. Click **+** → **New repository**. Name it `slide-timer`, set it to **Public**, and click **Create repository**.
-3. Click **uploading an existing file**. Drag in `timer.html` and the whole `assets` folder, then click **Commit changes**.
-4. Open **Settings** → **Pages**. Under *Build and deployment*, pick **Deploy from a branch**, choose branch **main** and folder **/ (root)**, then click **Save**.
-5. After a minute or two, open `https://area-53-website.github.io/slide-timer/timer.html` in your browser. You should see the timer. (If you used a different account or repository name, the address changes to match.)
-
-## Step 2: Point the manifest at your copy
-
-`manifest.xml` is already set to `https://area-53-website.github.io/slide-timer/timer.html`. If you host the timer anywhere else, open `manifest.xml` in Notepad (Windows) or TextEdit (Mac) and use Find and Replace to change that address. It appears 4 times.
-
-## Step 3: Add it to PowerPoint
-
-**PowerPoint on the web** (quickest way to try it)
-1. Open a presentation at office.com.
-2. **Home** → **Add-ins** → **More Add-ins** → **My Add-ins** → **Upload My Add-in** → choose `manifest.xml`.
-
-**PowerPoint for Windows**
-1. Make a folder, for example `C:\SlideTimer`, and copy `manifest.xml` into it.
-2. Right-click the folder → **Properties** → **Sharing** → **Share…** → **Share**. Note the network path it shows, such as `\\YOUR-PC\SlideTimer`.
-3. In PowerPoint: **File** → **Options** → **Trust Center** → **Trust Center Settings…** → **Trusted Add-in Catalogs**.
-4. Paste the network path into **Catalog Url**, click **Add catalog**, tick **Show in Menu**, click **OK**, then restart PowerPoint.
-5. **Home** (or **Insert**) → **Add-ins** → **More Add-ins** → **Shared Folder** → **Slide Timer** → **Add**.
-
-**PowerPoint for Mac**
-1. In Finder, press **Cmd+Shift+G** and go to `~/Library/Containers/com.microsoft.Powerpoint/Data/Documents/`
-2. Create a folder named `wef` there if there isn't one, and copy `manifest.xml` into it.
-3. Restart PowerPoint, then go to **Insert** → **Add-ins** → **My Add-ins**. Slide Timer is under *Developer Add-ins*.
-
-**Your whole team** (Microsoft 365 admin)
-In the Microsoft 365 admin center, go to **Settings** → **Integrated apps** → **Upload custom apps** and upload `manifest.xml`. It then shows up for everyone under **Add-ins** → **Admin Managed**.
-
----
-
-## Using it
-
-- **Place it:** insert the add-in, then drag and resize the box like a picture. A top corner works well. The numbers scale to fit the box.
-- **Set it up:** click the sliders button to choose the time, sound, starting volume, how much louder each chime is, how often it rings, and the colours. Settings are saved in the presentation.
-- **Show it on several slides:** copy the timer box (Ctrl+C / Cmd+C) and paste it onto other slides. All the copies show the same countdown, so it keeps running as you change slides, and only one copy rings.
-- **During Slide Show:** point at the timer to see its buttons. Click the numbers to start or pause.
-- **When time is up:** click anywhere on the timer, press **Stop**, or press Space. **+1 min** snoozes it for a minute.
-
-### Default alarm
-
-The first chime plays at 20% volume. Every 5 seconds it chimes again, 15% louder, and it reaches full volume after 30 seconds. All of this can be changed in settings.
-
-The chimes keep going until you stop them. As a safety net, they stop on their own after 10 minutes, in case the room is empty. You can set that to **Never** in settings.
-
-### Good to know
-
-- **Sound has to be switched on once.** PowerPoint, like web browsers, may not play sound from an add-in until you have clicked inside it. Pressing play counts as that click. If the timer shows *Click to turn on sound*, click it once.
-- **Click back on the slide before using the arrow keys.** After you click the timer, the keyboard talks to the timer, not PowerPoint. Click once on the slide outside the timer, and the arrow keys and clicker move slides again.
-- **It needs an internet connection** when the presentation opens, because PowerPoint loads the timer from your web address.
-- **Sound comes from the computer's speakers** at the computer's volume. "Full volume" in the timer means as loud as the system volume allows.
-
-### Testing without PowerPoint
-
-Open your `https://…/timer.html` address in Chrome, Edge or Safari. It works the same way there, so you can try the sounds and settings.
+| `timer.html` | The timer: one web page that PowerPoint shows inside the slide |
+| `manifest.xml` | Tells PowerPoint the add-in's name, icon and web address |
+| `assets/` | Icons for PowerPoint's add-in menus |
