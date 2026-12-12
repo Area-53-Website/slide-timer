@@ -86,6 +86,8 @@ It can take a few hours to appear. People then find it under **Home** → **Add-
 - **Start and pause:** click the numbers or the ▶ button. **+1** and **−1** add or remove a minute, and ⟲ resets.
 - **Show it on several slides:** copy the timer (Ctrl+C / Cmd+C) and paste it onto other slides. All the copies show the same countdown and only one copy rings.
 - **In Slide Show:** the buttons appear when you point at the timer.
+- **Show it big:** click the **⤢** button (four corner arrows) to open the timer in a large, near full-screen window that stays in step with the one on the slide. Click **⤡** or press **Esc** to go back to small.
+- **Go big automatically:** in settings, tick **Go big while it runs**. The big window then opens when you press start and closes after you stop the alarm or reset.
 - **When time is up:** click anywhere on the timer, press **Stop**, or press Space. **+1 min** snoozes it.
 
 **Default alarm:** the first chime plays at 20% volume. It chimes again every 5 seconds, 15% louder each time, and reaches full volume after 30 seconds. It keeps going until stopped, but as a safety net it stops on its own after 10 minutes. You can change all of this, including setting it to never stop on its own.
@@ -98,6 +100,7 @@ It can take a few hours to appear. People then find it under **Home** → **Add-
 - **Click back on the slide before using the arrow keys.** After you click the timer, the keyboard talks to the timer, not PowerPoint. Click once on the slide outside the timer, and the arrow keys and clicker move slides again.
 - **It needs internet** when the presentation opens, because the timer loads from this website.
 - **Full volume** means as loud as the computer's own volume is set.
+- **The big window is its own window, separate from the slide.** If you present on a second screen or projector, check before your talk which screen it opens on. When you open the timer in a web browser instead of PowerPoint, the same button switches the page to full screen.
 
 ### Sharing presentations that have a timer
 

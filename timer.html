@@ -50,7 +50,20 @@ svg .f{fill:currentColor;stroke:none}
 #mute{position:absolute;top:6px;left:50%;transform:translateX(-50%);background:#fff;color:#0e0e0e;font-weight:700;font-size:13px;padding:4px 10px;border-radius:999px;white-space:nowrap;display:none;pointer-events:none}
 .muted #mute{display:block}
 @media (max-height:120px){#label{display:none}#controls{padding:3px}#controls button{height:28px;min-width:30px;padding:0 6px}}
-@media (max-width:230px){#bMinus,#bReset{display:none}}
+@media (max-width:280px){#controls #bMinus{display:none}}
+@media (max-width:240px){#controls #bReset{display:none}}
+/* Big window: the timer fills the screen, and its buttons fade when the mouse rests */
+@media (min-height:360px) and (min-width:500px){
+.big #label{font-size:clamp(16px,5vh,44px)}
+.big #controls{gap:10px;padding:14px}
+.big #controls button{height:52px;min-width:58px;padding:0 16px;border-radius:12px;font-size:18px}
+.big #controls svg{width:24px;height:24px}
+}
+.big #controls{transition:opacity .3s}
+.big.still #controls{opacity:0}
+.big.still.ringing #controls{opacity:1}
+.big.still{cursor:none}
+.remote #bGear{display:none}
 
 #settings{position:absolute;inset:0;z-index:5;background:var(--base);color:var(--ink0);overflow:auto;padding:14px 16px 18px;-webkit-user-select:auto;user-select:auto}
 #settings[hidden]{display:none}
@@ -100,6 +113,10 @@ svg .f{fill:currentColor;stroke:none}
     </button>
     <button id="bStop" class="ring-only" aria-label="Stop the alarm" title="Stop (Space or S)">Stop</button>
     <button id="bSnooze" class="ring-only" aria-label="Snooze one minute" title="Snooze 1 minute">+1 min</button>
+    <button id="bBig" aria-label="Show the timer big" title="Big / small (Esc goes back to small)">
+      <svg viewBox="0 0 24 24" id="iBig"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+      <svg viewBox="0 0 24 24" id="iSmall" style="display:none"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
+    </button>
   </nav>
 
   <form id="settings" hidden>
@@ -148,6 +165,10 @@ svg .f{fill:currentColor;stroke:none}
       </select>
     </div>
 
+    <label class="check"><input type="checkbox" id="fBig">
+      <span>Go big while it runs<br><span class="note">Opens the big timer window when you press start, and goes back to small after you stop the alarm or reset.</span></span>
+    </label>
+
     <h2>Slides</h2>
     <label class="check"><input type="checkbox" id="fSync">
       <span>Share one countdown with every copy of this timer in the presentation<br><span class="note">Paste the timer onto several slides and they all show the same time. Only one copy rings.</span></span>
@@ -161,8 +182,10 @@ svg .f{fill:currentColor;stroke:none}
 {
 const $ = id => document.getElementById(id);
 const app = $('app');
-const DEF = {dur: 300, sound: 'chime', v0: 20, step: 15, every: 5, auto: 10, warn: 60, theme: 'dark', acc: '#e4002b', sync: true};
+const DEF = {dur: 300, sound: 'chime', v0: 20, step: 15, every: 5, auto: 10, warn: 60, theme: 'dark', acc: '#e4002b', sync: true, big: false};
 const demo = location.hash === '#demo';
+const BIG = location.hash.indexOf('#big') === 0; // this page is the big window
+let remote = BIG; // the big window mirrors the timer on the slide and sends it the button presses
 let cfg = {...DEF, ...(demo ? {dur: 10} : {})};
 let office = false, docKey = 'web', view = 'edit';
 const me = Math.random().toString(36).slice(2);
@@ -193,6 +216,7 @@ function clean() {
   if (!['dark', 'light'].includes(cfg.theme)) cfg.theme = DEF.theme;
   if (!/^#[0-9a-f]{6}$/i.test(cfg.acc)) cfg.acc = DEF.acc;
   cfg.sync = cfg.sync !== false;
+  cfg.big = cfg.big === true;
 }
 function loadCfg() {
   let saved = null;
@@ -214,11 +238,12 @@ function saveCfg() {
 function adopt() {
   if (!cfg.sync) return;
   const v = ls.get(KS());
-  if (v && typeof v === 'object' && v.rev > S.rev) S = v;
+  if (v && typeof v === 'object' && v.rev > S.rev) { S = v; if (!remote) pushBig(); }
 }
 function commit() {
   S.rev = now() + Math.random();
   if (cfg.sync) ls.set(KS(), S);
+  pushBig();
   render();
 }
 function start() {
@@ -228,6 +253,7 @@ function start() {
   else { S.dur = cfg.dur * 1000; S.endAt = t + S.dur; }
   S.status = 'running';
   commit();
+  if (cfg.big && !BIG && !bigOpen()) openBig();
 }
 function pause() {
   if (S.status !== 'running') return;
@@ -330,6 +356,55 @@ function alarm(t) {
   if (cfg.sync) ls.set(KO(), {id: me, ts: t, k: lastK, ring: S.ringAt});
 }
 
+/* ---------- big window ---------- */
+// In PowerPoint the timer opens itself in a near full-screen Office dialog window;
+// in a plain browser it switches to full screen instead.
+let dlg = null, canDialog = false, canMsgChild = false;
+const fsOn = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+const bigOpen = () => !!dlg || fsOn();
+function fullscreen(on) {
+  const d = document, el = d.documentElement;
+  try {
+    const p = on ? (el.requestFullscreen || el.webkitRequestFullscreen).call(el)
+      : fsOn() ? (d.exitFullscreen || d.webkitExitFullscreen).call(d) : null;
+    if (p && p.catch) p.catch(() => {});
+  } catch (e) {}
+}
+function openBig() {
+  if (!canDialog) { fullscreen(true); return; }
+  const url = location.origin + location.pathname + '#big=' + encodeURIComponent(JSON.stringify({k: docKey, cfg: cfg, S: S}));
+  try {
+    Office.context.ui.displayDialogAsync(url, {height: 100, width: 100, displayInIframe: true, promptBeforeOpen: false}, r => {
+      if (r.status !== 'succeeded') return;
+      dlg = r.value;
+      dlg.addEventHandler(Office.EventType.DialogMessageReceived, fromBig);
+      dlg.addEventHandler(Office.EventType.DialogEventReceived, () => { dlg = null; render(); }); // closed with its X
+      render();
+    });
+  } catch (e) {}
+}
+function closeBig() {
+  if (dlg) { try { dlg.close(); } catch (e) {} dlg = null; }
+  fullscreen(false);
+  render();
+}
+function bigBtn() { if (remote) send('close'); else if (bigOpen()) closeBig(); else openBig(); }
+function pushBig() { if (dlg && canMsgChild) { try { dlg.messageChild(JSON.stringify({S: S, cfg: cfg})); } catch (e) {} } }
+function fromBig(arg) {
+  let m; try { m = JSON.parse(arg.message); } catch (e) { return; }
+  if (m.a === 'ready') pushBig(); else if (m.a === 'close') closeBig(); else act(m.a, m.n);
+}
+function send(a, n) { try { Office.context.ui.messageParent(JSON.stringify({a: a, n: n})); } catch (e) {} }
+function act(a, n) {
+  if (remote) { send(a, n); return; }
+  if (a === 'toggle') toggle(); else if (a === 'reset') reset(); else if (a === 'stop') stop(); else if (a === 'bump') bump(n);
+}
+let still = false, stillT = 0;
+function wake() {
+  if (still) { still = false; render(); }
+  clearTimeout(stillT); stillT = setTimeout(() => { still = true; render(); }, 2500);
+}
+
 /* ---------- display ---------- */
 function fmt(ms) {
   const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
@@ -349,29 +424,43 @@ function render() {
   put($('label'), 'text', label);
   put($('fill'), 'transform', 'scaleX(' + Math.min(1, rem / total).toFixed(4) + ')');
   const warn = (st === 'running' || st === 'paused') && cfg.warn > 0 && rem <= cfg.warn * 1000;
-  const muted = st === 'ringing' && !audioOk() && !otherRinging;
+  const muted = st === 'ringing' && !audioOk() && !otherRinging && !remote;
+  const big = BIG || fsOn(), small = remote || bigOpen();
   const cls = [st, cfg.theme === 'light' ? 'light' : '', warn ? 'warn' : '', rem >= 3600000 ? 'long' : '',
-    view === 'read' ? 'present' : '', muted ? 'muted' : ''].join(' ');
+    view === 'read' ? 'present' : '', muted ? 'muted' : '', big ? 'big' : '', big && still ? 'still' : '',
+    remote ? 'remote' : ''].join(' ').replace(/ +/g, ' ').trim();
   if (app.className !== cls) app.className = cls;
   put($('iPlay'), 'display', st === 'running' ? 'none' : '');
   put($('iPause'), 'display', st === 'running' ? '' : 'none');
+  put($('iBig'), 'display', small ? 'none' : '');
+  put($('iSmall'), 'display', small ? '' : 'none');
+  $('bBig').setAttribute('aria-label', small ? 'Back to the small timer' : 'Show the timer big');
   $('face').setAttribute('aria-label', st === 'ringing' ? 'Stop the alarm' : st === 'running' ? 'Pause the timer' : 'Start the timer');
 }
 function look() { document.documentElement.style.setProperty('--acc', cfg.acc); }
 
 /* ---------- main loop ---------- */
+let prevSt = '', beat = 0;
 function tick() {
   adopt();
   const t = now();
+  if (remote) { // the big window only shows the time; the timer on the slide keeps time and rings
+    if (S.status === 'running' && t >= S.endAt) S = {...S, status: 'ringing', ringAt: S.endAt};
+    render(); return;
+  }
   if (S.status === 'running' && t >= S.endAt) { S.status = 'ringing'; S.ringAt = S.endAt; commit(); }
   if (S.status === 'ringing' && cfg.auto > 0 && t - S.ringAt > cfg.auto * 60000) { S.status = 'done'; commit(); }
   alarm(t);
+  // "Go big while it runs": back to small once the alarm is stopped or the timer is reset
+  if (cfg.big && bigOpen() && prevSt && prevSt !== S.status && (S.status === 'idle' || S.status === 'done')) setTimeout(closeBig, 900);
+  prevSt = S.status;
+  if (++beat % 5 === 0) pushBig();
   render();
 }
 
 /* ---------- settings panel ---------- */
 const F = {min: $('fMin'), sec: $('fSec'), sound: $('fSound'), v0: $('fV0'), step: $('fStep'), every: $('fEvery'),
-  auto: $('fAuto'), warn: $('fWarn'), acc: $('fAcc'), sync: $('fSync')};
+  auto: $('fAuto'), warn: $('fWarn'), acc: $('fAcc'), sync: $('fSync'), big: $('fBig')};
 const PRESETS = [10, 60, 120, 180, 300, 600, 900, 1200, 1800, 2700, 3600];
 $('presets').innerHTML = PRESETS.map(s => '<button type="button" data-s="' + s + '">' + (s < 60 ? s + ' s' : s / 60 + ' min') + '</button>').join('');
 function summary() {
@@ -385,7 +474,7 @@ function summary() {
 function fill() {
   F.min.value = Math.floor(cfg.dur / 60); F.sec.value = cfg.dur % 60;
   F.sound.value = cfg.sound; F.v0.value = cfg.v0; F.step.value = cfg.step; F.every.value = cfg.every;
-  F.auto.value = String(cfg.auto); F.warn.value = String(cfg.warn); F.acc.value = cfg.acc; F.sync.checked = cfg.sync;
+  F.auto.value = String(cfg.auto); F.warn.value = String(cfg.warn); F.acc.value = cfg.acc; F.sync.checked = cfg.sync; F.big.checked = cfg.big;
   for (const r of document.querySelectorAll('input[name=theme]')) r.checked = r.value === cfg.theme;
   summary();
 }
@@ -393,7 +482,7 @@ function readForm() {
   const wasSync = cfg.sync;
   cfg.dur = (Number(F.min.value) || 0) * 60 + (Number(F.sec.value) || 0);
   cfg.sound = F.sound.value; cfg.v0 = +F.v0.value; cfg.step = +F.step.value; cfg.every = +F.every.value;
-  cfg.auto = +F.auto.value; cfg.warn = +F.warn.value; cfg.acc = F.acc.value; cfg.sync = F.sync.checked;
+  cfg.auto = +F.auto.value; cfg.warn = +F.warn.value; cfg.acc = F.acc.value; cfg.sync = F.sync.checked; cfg.big = F.big.checked;
   const th = document.querySelector('input[name=theme]:checked'); if (th) cfg.theme = th.value;
   clean(); saveCfg(); look();
   if (S.status === 'idle') S.dur = cfg.dur * 1000;
@@ -405,14 +494,17 @@ function closeSettings() { readForm(); $('settings').hidden = true; $('face').fo
 
 /* ---------- events ---------- */
 ['pointerdown', 'keydown', 'touchstart'].forEach(e => document.addEventListener(e, unlock, {capture: true, passive: true}));
-$('face').addEventListener('click', toggle);
-$('bStart').addEventListener('click', toggle);
-$('bReset').addEventListener('click', reset);
-$('bMinus').addEventListener('click', () => bump(-1));
-$('bPlus').addEventListener('click', () => bump(1));
+$('face').addEventListener('click', () => act('toggle'));
+$('bStart').addEventListener('click', () => act('toggle'));
+$('bReset').addEventListener('click', () => act('reset'));
+$('bMinus').addEventListener('click', () => act('bump', -1));
+$('bPlus').addEventListener('click', () => act('bump', 1));
 $('bGear').addEventListener('click', openSettings);
-$('bStop').addEventListener('click', stop);
-$('bSnooze').addEventListener('click', () => bump(1));
+$('bBig').addEventListener('click', bigBtn);
+$('bStop').addEventListener('click', () => act('stop'));
+$('bSnooze').addEventListener('click', () => act('bump', 1));
+['fullscreenchange', 'webkitfullscreenchange'].forEach(e => document.addEventListener(e, render));
+['pointermove', 'pointerdown'].forEach(e => document.addEventListener(e, wake, {passive: true}));
 $('settings').addEventListener('input', readForm);
 $('settings').addEventListener('change', readForm);
 $('settings').addEventListener('submit', e => { e.preventDefault(); closeSettings(); });
@@ -425,8 +517,9 @@ $('tHigh').addEventListener('click', () => preview(1));
 document.addEventListener('keydown', e => {
   if (!$('settings').hidden) { if (e.key === 'Escape') closeSettings(); return; }
   if (e.target.closest && e.target.closest('#controls')) return;
-  if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggle(); }
-  else if ((e.key === 'Escape' || e.key === 's' || e.key === 'S') && S.status === 'ringing') { e.preventDefault(); stop(); }
+  if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); act('toggle'); }
+  else if ((e.key === 'Escape' || e.key === 's' || e.key === 'S') && S.status === 'ringing') { e.preventDefault(); act('stop'); }
+  else if (e.key === 'Escape' && remote) { e.preventDefault(); send('close'); }
 });
 
 /* ---------- start-up ---------- */
@@ -444,6 +537,11 @@ function boot(inOffice) {
       Office.context.document.getActiveViewAsync(r => { if (r.status === 'succeeded') setView(r.value); });
       Office.context.document.addHandlerAsync(Office.EventType.ActiveViewChanged, e => setView(e.activeView));
     } catch (e) {}
+    try {
+      const rq = Office.context.requirements;
+      canDialog = rq.isSetSupported('DialogApi', '1.1');
+      canMsgChild = rq.isSetSupported('DialogApi', '1.2');
+    } catch (e) {}
   } else docKey = demo ? 'demo' : 'web';
   loadCfg(); look();
   S.dur = cfg.dur * 1000;
@@ -457,7 +555,32 @@ function boot(inOffice) {
   render();
   if (first) setInterval(tick, 200);
 }
-if (window.Office && Office.onReady) {
+// The big window: start from what the slide's timer handed over, then follow its messages
+function bootBig() {
+  try {
+    const p = JSON.parse(decodeURIComponent(location.hash.slice(5)));
+    docKey = String(p.k || 'web'); cfg = {...cfg, ...p.cfg};
+    if (p.S && typeof p.S === 'object') S = p.S;
+  } catch (e) {}
+  clean(); look(); render(); wake();
+  setInterval(tick, 200);
+  if (!(window.Office && Office.onReady)) { remote = false; render(); return; } // opened in a plain browser
+  Office.onReady(() => {
+    try {
+      Office.context.ui.addHandlerAsync(Office.EventType.DialogParentMessageReceived, arg => {
+        try {
+          const m = JSON.parse(arg.message);
+          if (m.S && typeof m.S === 'object') S = m.S;
+          if (m.cfg) { cfg = {...cfg, ...m.cfg}; clean(); look(); }
+          render();
+        } catch (e) {}
+      });
+    } catch (e) {}
+    send('ready');
+  });
+}
+if (BIG) bootBig();
+else if (window.Office && Office.onReady) {
   setTimeout(() => boot(false), 3000);
   Office.onReady(info => boot(!!info && info.host === Office.HostType.PowerPoint));
 } else boot(false);
