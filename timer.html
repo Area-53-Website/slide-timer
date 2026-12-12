@@ -168,6 +168,14 @@ svg .f{fill:currentColor;stroke:none}
     <label class="check"><input type="checkbox" id="fBig">
       <span>Go big while it runs<br><span class="note">Opens the big timer window when you press start, and goes back to small after you stop the alarm or reset.</span></span>
     </label>
+    <div class="row"><label for="fBigSize">Big window size</label>
+      <select id="fBigSize">
+        <option value="room">Large, leaves room for subtitles</option>
+        <option value="half">Medium</option>
+        <option value="full">Full screen</option>
+      </select>
+    </div>
+    <p class="note">PowerPoint always centres the big window, so “Large” keeps a clear strip at the top and bottom of the screen for subtitles. If subtitles are still covered, pick Medium.</p>
 
     <h2>Slides</h2>
     <label class="check"><input type="checkbox" id="fSync">
@@ -182,7 +190,9 @@ svg .f{fill:currentColor;stroke:none}
 {
 const $ = id => document.getElementById(id);
 const app = $('app');
-const DEF = {dur: 300, sound: 'chime', v0: 20, step: 15, every: 5, auto: 10, warn: 60, theme: 'dark', acc: '#e4002b', sync: true, big: false};
+const DEF = {dur: 300, sound: 'chime', v0: 20, step: 15, every: 5, auto: 10, warn: 60, theme: 'dark', acc: '#e4002b', sync: true, big: false, bigSize: 'room'};
+// Big window [height, width] as % of the screen. PowerPoint centres it, so 70% tall leaves 15% clear above and below.
+const SIZES = {room: [70, 92], half: [50, 66], full: [100, 100]};
 const demo = location.hash === '#demo';
 const BIG = location.hash.indexOf('#big') === 0; // this page is the big window
 let remote = BIG; // the big window mirrors the timer on the slide and sends it the button presses
@@ -217,6 +227,7 @@ function clean() {
   if (!/^#[0-9a-f]{6}$/i.test(cfg.acc)) cfg.acc = DEF.acc;
   cfg.sync = cfg.sync !== false;
   cfg.big = cfg.big === true;
+  if (!SIZES[cfg.bigSize]) cfg.bigSize = DEF.bigSize;
 }
 function loadCfg() {
   let saved = null;
@@ -374,7 +385,7 @@ function openBig() {
   if (!canDialog) { fullscreen(true); return; }
   const url = location.origin + location.pathname + '#big=' + encodeURIComponent(JSON.stringify({k: docKey, cfg: cfg, S: S}));
   try {
-    Office.context.ui.displayDialogAsync(url, {height: 100, width: 100, displayInIframe: true, promptBeforeOpen: false}, r => {
+    Office.context.ui.displayDialogAsync(url, {height: SIZES[cfg.bigSize][0], width: SIZES[cfg.bigSize][1], displayInIframe: true, promptBeforeOpen: false}, r => {
       if (r.status !== 'succeeded') return;
       dlg = r.value;
       dlg.addEventHandler(Office.EventType.DialogMessageReceived, fromBig);
@@ -460,7 +471,7 @@ function tick() {
 
 /* ---------- settings panel ---------- */
 const F = {min: $('fMin'), sec: $('fSec'), sound: $('fSound'), v0: $('fV0'), step: $('fStep'), every: $('fEvery'),
-  auto: $('fAuto'), warn: $('fWarn'), acc: $('fAcc'), sync: $('fSync'), big: $('fBig')};
+  auto: $('fAuto'), warn: $('fWarn'), acc: $('fAcc'), sync: $('fSync'), big: $('fBig'), bigSize: $('fBigSize')};
 const PRESETS = [10, 60, 120, 180, 300, 600, 900, 1200, 1800, 2700, 3600];
 $('presets').innerHTML = PRESETS.map(s => '<button type="button" data-s="' + s + '">' + (s < 60 ? s + ' s' : s / 60 + ' min') + '</button>').join('');
 function summary() {
@@ -474,7 +485,7 @@ function summary() {
 function fill() {
   F.min.value = Math.floor(cfg.dur / 60); F.sec.value = cfg.dur % 60;
   F.sound.value = cfg.sound; F.v0.value = cfg.v0; F.step.value = cfg.step; F.every.value = cfg.every;
-  F.auto.value = String(cfg.auto); F.warn.value = String(cfg.warn); F.acc.value = cfg.acc; F.sync.checked = cfg.sync; F.big.checked = cfg.big;
+  F.auto.value = String(cfg.auto); F.warn.value = String(cfg.warn); F.acc.value = cfg.acc; F.sync.checked = cfg.sync; F.big.checked = cfg.big; F.bigSize.value = cfg.bigSize;
   for (const r of document.querySelectorAll('input[name=theme]')) r.checked = r.value === cfg.theme;
   summary();
 }
@@ -483,10 +494,12 @@ function readForm() {
   cfg.dur = (Number(F.min.value) || 0) * 60 + (Number(F.sec.value) || 0);
   cfg.sound = F.sound.value; cfg.v0 = +F.v0.value; cfg.step = +F.step.value; cfg.every = +F.every.value;
   cfg.auto = +F.auto.value; cfg.warn = +F.warn.value; cfg.acc = F.acc.value; cfg.sync = F.sync.checked; cfg.big = F.big.checked;
+  const oldSize = cfg.bigSize; cfg.bigSize = F.bigSize.value;
   const th = document.querySelector('input[name=theme]:checked'); if (th) cfg.theme = th.value;
   clean(); saveCfg(); look();
   if (S.status === 'idle') S.dur = cfg.dur * 1000;
   if (cfg.sync && !wasSync) commit();
+  if (dlg && cfg.bigSize !== oldSize) { closeBig(); setTimeout(openBig, 400); }
   summary(); render();
 }
 function openSettings() { fill(); $('settings').hidden = false; F.min.focus(); }
