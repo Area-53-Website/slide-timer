@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slide timer</title>
+<meta name="claude:search" content="A countdown timer that sits on a PowerPoint slide. Set minutes and seconds, press play, and when it reaches zero it rings a soft chime that gets louder every few seconds until you press stop. Large black numerals with a red alert colour, like a stopwatch or presentation clock.">
+<!-- Office.js must load before any other script. Opened directly in a browser, the timer works without PowerPoint too. -->
+<script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap">
+<style>
+:root{--base:#0e0e0e;--ink0:#fff;--sub0:#8c8c8c;--line:#2b2b2b;--btn:#1f1f1f;--acc:#e4002b;--bg:var(--base);--ink:var(--ink0);--sub:var(--sub0)}
+.light{--base:#fff;--ink0:#0e0e0e;--sub0:#6b6b6b;--line:#e4e4e4;--btn:#f0f0f0}
+.ringing{--bg:var(--acc);--ink:#fff;--sub:rgba(255,255,255,.85)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.4 Archivo,"Segoe UI",system-ui,-apple-system,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+button,input,select{font:inherit;color:inherit}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg);transition:background .25s}
+#face{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;outline:none;padding:1vh 3vw 0}
+#face:focus-visible{box-shadow:inset 0 0 0 3px var(--acc)}
+.ringing #face:focus-visible{box-shadow:inset 0 0 0 3px #fff}
+#label{font-weight:600;font-size:clamp(11px,10vh,22px);color:var(--sub);min-height:1.35em;white-space:nowrap}
+#digits{font-weight:800;font-stretch:112%;font-variant-numeric:tabular-nums;line-height:.92;letter-spacing:-.015em;font-size:min(28vw,54vh);white-space:nowrap}
+.long #digits{font-size:min(19vw,48vh)}
+.warn #digits{color:var(--acc)}
+.ringing #digits{animation:pulse .9s ease-in-out infinite alternate}
+@keyframes pulse{to{opacity:.5}}
+#bar{height:max(3px,1.5vh);background:var(--line);margin-top:1.5vh}
+.ringing #bar{background:rgba(255,255,255,.3)}
+#fill{display:block;height:100%;background:var(--ink);transform-origin:left center;transition:transform .2s linear}
+.warn #fill{background:var(--acc)}
+#controls{display:flex;justify-content:center;align-items:center;gap:6px;padding:6px;flex-wrap:wrap}
+#controls button{height:34px;min-width:38px;padding:0 10px;border:0;border-radius:8px;background:var(--btn);display:inline-grid;place-items:center;cursor:pointer;font-weight:700;font-size:14px}
+#controls button:hover{filter:brightness(1.15)}
+.light #controls button:hover{filter:brightness(.93)}
+#controls button:focus-visible,#settings :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+svg{width:18px;height:18px;display:block;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+svg .f{fill:currentColor;stroke:none}
+.ring-only{display:none!important}
+.ringing .ring-only{display:inline-grid!important}
+.ringing .norm{display:none!important}
+#bStop{background:#fff!important;color:var(--acc)!important;padding:0 18px!important}
+.ringing #controls button{background:rgba(255,255,255,.2)}
+/* In Slide Show the buttons stay out of the way until you point at the timer */
+.present #controls{position:absolute;left:0;right:0;bottom:max(3px,1.5vh);opacity:0;transition:opacity .2s}
+.present:hover #controls,.present #controls:focus-within,.present.ringing #controls{opacity:1}
+#mute{position:absolute;top:6px;left:50%;transform:translateX(-50%);background:#fff;color:#0e0e0e;font-weight:700;font-size:13px;padding:4px 10px;border-radius:999px;white-space:nowrap;display:none;pointer-events:none}
+.muted #mute{display:block}
+@media (max-height:120px){#label{display:none}#controls{padding:3px}#controls button{height:28px;min-width:30px;padding:0 6px}}
+@media (max-width:230px){#bMinus,#bReset{display:none}}
+
+#settings{position:absolute;inset:0;z-index:5;background:var(--base);color:var(--ink0);overflow:auto;padding:14px 16px 18px;-webkit-user-select:auto;user-select:auto}
+#settings[hidden]{display:none}
+#settings h2{font-size:13px;font-weight:700;color:var(--sub0);margin:16px 0 6px;padding-top:8px;border-top:2px solid var(--line)}
+#settings h2:first-of-type{margin-top:0;border-top:0;padding-top:0}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}
+.row label{flex:1 1 9em}
+#settings input[type=number],#settings select{height:36px;border:1px solid var(--line);border-radius:6px;background:var(--btn);padding:0 8px;font-size:16px}
+#settings input[type=number]{width:5em}
+#settings input[type=range]{flex:1 1 8em;accent-color:var(--acc)}
+#settings input[type=color]{width:44px;height:36px;border:1px solid var(--line);border-radius:6px;background:none;padding:2px}
+#settings output{width:3.2em;text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chips button,.seg label,.pbtn{border:1px solid var(--line);background:var(--btn);border-radius:999px;padding:6px 12px;cursor:pointer;font-weight:600;font-size:14px}
+.chips button.on{background:var(--ink0);color:var(--base);border-color:var(--ink0)}
+.seg{display:flex;gap:6px}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg input:checked+span{font-weight:800}
+.seg label:has(input:checked){background:var(--ink0);color:var(--base);border-color:var(--ink0)}
+.note{color:var(--sub0);font-size:13px;margin:4px 0 0}
+.check{display:flex;gap:10px;align-items:flex-start;margin:6px 0}
+.check input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--acc);flex:none}
+#done{margin-top:16px;width:100%;height:40px;border:0;border-radius:8px;background:var(--ink0);color:var(--base);font-weight:800;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.ringing #digits{animation:none}#fill,#app,.present #controls{transition:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="mute">Click to turn on sound</div>
+  <div id="face" role="button" tabindex="0" aria-label="Start or pause the timer">
+    <div id="label">Ready</div>
+    <div id="digits">05:00</div>
+  </div>
+  <div id="bar"><i id="fill"></i></div>
+  <nav id="controls">
+    <button id="bStart" class="norm" aria-label="Start or pause" title="Start / pause (Space)">
+      <svg viewBox="0 0 24 24" id="iPlay"><path class="f" d="M8 5.5v13l10.5-6.5z"/></svg>
+      <svg viewBox="0 0 24 24" id="iPause" style="display:none"><path class="f" d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/></svg>
+    </button>
+    <button id="bReset" class="norm" aria-label="Reset" title="Reset">
+      <svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></svg>
+    </button>
+    <button id="bMinus" class="norm" aria-label="One minute less" title="−1 minute">−1</button>
+    <button id="bPlus" class="norm" aria-label="One minute more" title="+1 minute">+1</button>
+    <button id="bGear" class="norm" aria-label="Timer settings" title="Settings">
+      <svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+    </button>
+    <button id="bStop" class="ring-only" aria-label="Stop the alarm" title="Stop (Space or S)">Stop</button>
+    <button id="bSnooze" class="ring-only" aria-label="Snooze one minute" title="Snooze 1 minute">+1 min</button>
+  </nav>
+
+  <form id="settings" hidden>
+    <h2>Time</h2>
+    <div class="row">
+      <input type="number" id="fMin" min="0" max="599" inputmode="numeric" aria-label="Minutes"> <span>min</span>
+      <input type="number" id="fSec" min="0" max="59" inputmode="numeric" aria-label="Seconds"> <span>sec</span>
+    </div>
+    <div class="chips" id="presets"></div>
+
+    <h2>Alarm</h2>
+    <div class="row"><label for="fSound">Sound</label>
+      <select id="fSound">
+        <option value="chime">Soft chime</option>
+        <option value="twotone">Two-tone chime</option>
+        <option value="bell">Desk bell</option>
+      </select>
+    </div>
+    <div class="row"><label for="fV0">Starting volume</label><input type="range" id="fV0" min="5" max="100" step="5"><output id="oV0"></output></div>
+    <div class="row"><label for="fStep">Gets louder by</label><input type="range" id="fStep" min="5" max="50" step="5"><output id="oStep"></output></div>
+    <div class="row"><label for="fEvery">Rings again every</label><input type="number" id="fEvery" min="1" max="60"> <span>sec</span></div>
+    <div class="row"><label for="fAuto">Stops by itself after</label>
+      <select id="fAuto">
+        <option value="0">Never</option><option value="1">1 minute</option><option value="2">2 minutes</option>
+        <option value="5">5 minutes</option><option value="10">10 minutes</option><option value="30">30 minutes</option>
+      </select>
+    </div>
+    <p class="note" id="summary"></p>
+    <div class="row">
+      <button type="button" class="pbtn" id="tLow">Play quietest</button>
+      <button type="button" class="pbtn" id="tHigh">Play loudest</button>
+    </div>
+
+    <h2>Look</h2>
+    <div class="row"><span style="flex:1 1 9em">Colours</span>
+      <div class="seg">
+        <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+        <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+      </div>
+    </div>
+    <div class="row"><label for="fAcc">Alert colour</label><input type="color" id="fAcc"></div>
+    <div class="row"><label for="fWarn">Turn alert colour in the last</label>
+      <select id="fWarn">
+        <option value="0">Off</option><option value="10">10 seconds</option><option value="30">30 seconds</option>
+        <option value="60">1 minute</option><option value="120">2 minutes</option><option value="300">5 minutes</option>
+      </select>
+    </div>
+
+    <h2>Slides</h2>
+    <label class="check"><input type="checkbox" id="fSync">
+      <span>Share one countdown with every copy of this timer in the presentation<br><span class="note">Paste the timer onto several slides and they all show the same time. Only one copy rings.</span></span>
+    </label>
+
+    <button type="submit" id="done">Done</button>
+  </form>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const app = $('app');
+const DEF = {dur: 300, sound: 'chime', v0: 20, step: 15, every: 5, auto: 10, warn: 60, theme: 'dark', acc: '#e4002b', sync: true};
+const demo = location.hash === '#demo';
+let cfg = {...DEF, ...(demo ? {dur: 10} : {})};
+let office = false, docKey = 'web', view = 'edit';
+const me = Math.random().toString(36).slice(2);
+let S = {status: 'idle', dur: cfg.dur * 1000, endAt: 0, left: 0, ringAt: 0, rev: 0};
+const now = () => Date.now();
+const clamp = (v, a, b, d) => { v = Number(v); return Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d; };
+const pad = n => String(n).padStart(2, '0');
+
+/* ---------- storage ---------- */
+const ls = {
+  get(k) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+const KS = () => 'slideTimer.v1.state.' + docKey;
+const KO = () => 'slideTimer.v1.owner.' + docKey;
+const KC = () => 'slideTimer.v1.config.' + docKey;
+function hash(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36); }
+
+function clean() {
+  cfg.dur = Math.round(clamp(cfg.dur, 1, 35999, DEF.dur));
+  cfg.v0 = clamp(cfg.v0, 5, 100, DEF.v0);
+  cfg.step = clamp(cfg.step, 5, 50, DEF.step);
+  cfg.every = Math.round(clamp(cfg.every, 1, 60, DEF.every));
+  cfg.auto = clamp(cfg.auto, 0, 30, DEF.auto);
+  cfg.warn = clamp(cfg.warn, 0, 300, DEF.warn);
+  if (!['chime', 'twotone', 'bell'].includes(cfg.sound)) cfg.sound = DEF.sound;
+  if (!['dark', 'light'].includes(cfg.theme)) cfg.theme = DEF.theme;
+  if (!/^#[0-9a-f]{6}$/i.test(cfg.acc)) cfg.acc = DEF.acc;
+  cfg.sync = cfg.sync !== false;
+}
+function loadCfg() {
+  let saved = null;
+  if (office) { try { saved = Office.context.document.settings.get('slideTimer'); } catch (e) {} }
+  else saved = ls.get(KC());
+  if (saved && typeof saved === 'object') cfg = {...cfg, ...saved};
+  clean();
+}
+let saveT = 0;
+function saveCfg() {
+  if (!office) { ls.set(KC(), cfg); return; }
+  clearTimeout(saveT);
+  saveT = setTimeout(() => {
+    try { const st = Office.context.document.settings; st.set('slideTimer', {...cfg}); st.saveAsync(() => {}); } catch (e) {}
+  }, 400);
+}
+
+/* ---------- shared countdown (all copies on all slides) ---------- */
+function adopt() {
+  if (!cfg.sync) return;
+  const v = ls.get(KS());
+  if (v && typeof v === 'object' && v.rev > S.rev) S = v;
+}
+function commit() {
+  S.rev = now() + Math.random();
+  if (cfg.sync) ls.set(KS(), S);
+  render();
+}
+function start() {
+  unlock();
+  const t = now();
+  if (S.status === 'paused') S.endAt = t + S.left;
+  else { S.dur = cfg.dur * 1000; S.endAt = t + S.dur; }
+  S.status = 'running';
+  commit();
+}
+function pause() {
+  if (S.status !== 'running') return;
+  S.left = Math.max(0, S.endAt - now());
+  S.status = 'paused';
+  commit();
+}
+function reset() {
+  S = {...S, status: 'idle', dur: cfg.dur * 1000, endAt: 0, left: 0, ringAt: 0};
+  commit();
+}
+function stop() {
+  if (S.status !== 'ringing') return;
+  S.status = 'done';
+  commit();
+}
+function bump(min) {
+  const d = min * 60000, t = now();
+  if (S.status === 'running') { S.endAt = Math.max(t + 1000, S.endAt + d); S.dur = Math.max(S.dur, S.endAt - t); }
+  else if (S.status === 'paused') { S.left = Math.max(1000, S.left + d); S.dur = Math.max(S.dur, S.left); }
+  else if (S.status === 'ringing') { if (d <= 0) return; unlock(); S.status = 'running'; S.endAt = t + d; S.dur = d; }
+  else { cfg.dur = clamp(cfg.dur + min * 60, 10, 35999, cfg.dur); saveCfg(); S.status = 'idle'; S.dur = cfg.dur * 1000; }
+  commit();
+}
+function toggle() {
+  ({idle: start, done: start, paused: start, running: pause, ringing: stop})[S.status]();
+}
+
+/* ---------- sound ---------- */
+let ctx = null, master = null;
+function unlock() {
+  try {
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      ctx = new AC();
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -8; comp.knee.value = 6; comp.ratio.value = 10;
+      comp.attack.value = 0.002; comp.release.value = 0.3;
+      master = ctx.createGain();
+      master.connect(comp); comp.connect(ctx.destination);
+    }
+    if (ctx.state !== 'running') {
+      const p = ctx.resume(); if (p && p.catch) p.catch(() => {});
+      const src = ctx.createBufferSource(); src.buffer = ctx.createBuffer(1, 1, 22050);
+      src.connect(ctx.destination); src.start(0);
+    }
+  } catch (e) {}
+}
+const audioOk = () => !!ctx && ctx.state === 'running';
+// [frequency, delay] notes and [ratio, level, decay seconds] partials: a struck-bell model
+const SOUNDS = {
+  chime:   {notes: [[659.25, 0]], parts: [[1, 1, 2.8], [2, .3, 1.6], [3, .1, .9], [4.2, .04, .5]]},
+  twotone: {notes: [[783.99, 0], [659.25, .45]], parts: [[1, 1, 2.4], [2, .28, 1.4], [3, .08, .8]]},
+  bell:    {notes: [[1046.5, 0]], parts: [[1, 1, 1.9], [2.76, .38, 1.1], [5.4, .16, .6], [8.93, .07, .35]]}
+};
+function ding(vol) {
+  if (!audioOk()) return;
+  const s = SOUNDS[cfg.sound] || SOUNDS.chime;
+  vol = Math.min(1, Math.max(0.01, vol));
+  const amp = vol * 0.85 / s.parts.reduce((a, p) => a + p[1], 0);
+  const t0 = ctx.currentTime + 0.03;
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass'; lp.frequency.value = 2200 + 7000 * vol; // a little brighter as it gets louder
+  lp.connect(master);
+  for (const [f, dt] of s.notes) for (const [r, a, d] of s.parts) {
+    const o = ctx.createOscillator(), g = ctx.createGain(), t = t0 + dt;
+    o.type = 'sine'; o.frequency.value = f * r;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(a * amp, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g); g.connect(lp);
+    o.start(t); o.stop(t + d + 0.05);
+  }
+}
+function preview(vol) {
+  unlock();
+  if (audioOk()) ding(vol);
+  else if (ctx) ctx.resume().then(() => ding(vol)).catch(() => {});
+}
+const volAt = k => Math.min(1, (cfg.v0 + k * cfg.step) / 100);
+
+// Only one copy rings, even if several copies of the timer are loaded at once.
+let owning = false, lastK = -1, otherRinging = false;
+function alarm(t) {
+  otherRinging = false;
+  if (S.status !== 'ringing') {
+    if (owning) { const o = ls.get(KO()); if (o && o.id === me) ls.del(KO()); }
+    owning = false; lastK = -1;
+    return;
+  }
+  const k = Math.floor((t - S.ringAt) / (cfg.every * 1000));
+  const o = cfg.sync ? ls.get(KO()) : null;
+  const liveOther = o && o.id !== me && t - o.ts < 1500 && o.ring === S.ringAt;
+  otherRinging = !!liveOther;
+  if (!audioOk()) { owning = false; return; }
+  if (liveOther && (!owning || o.id < me)) { owning = false; return; }
+  if (!owning) { owning = true; lastK = o && o.ring === S.ringAt ? o.k : -1; }
+  if (k > lastK) { ding(volAt(k)); lastK = k; }
+  if (cfg.sync) ls.set(KO(), {id: me, ts: t, k: lastK, ring: S.ringAt});
+}
+
+/* ---------- display ---------- */
+function fmt(ms) {
+  const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return (h ? h + ':' + pad(m) : pad(m)) + ':' + pad(x);
+}
+function fmtOver(ms) { const s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + pad(s % 60); }
+const shown = {};
+function put(el, prop, v) { const key = el.id + prop; if (shown[key] !== v) { shown[key] = v; if (prop === 'text') el.textContent = v; else el.style[prop] = v; } }
+function render() {
+  const t = now(), st = S.status;
+  let rem = st === 'running' ? S.endAt - t : st === 'paused' ? S.left : st === 'idle' ? cfg.dur * 1000 : 0;
+  rem = Math.max(0, rem);
+  const total = st === 'idle' ? cfg.dur * 1000 : (S.dur || 1);
+  put($('digits'), 'text', fmt(rem));
+  const label = {idle: 'Ready', running: '', paused: 'Paused', done: 'Time’s up',
+    ringing: 'Time’s up · ' + fmtOver(t - S.ringAt) + ' over'}[st] || '';
+  put($('label'), 'text', label);
+  put($('fill'), 'transform', 'scaleX(' + Math.min(1, rem / total).toFixed(4) + ')');
+  const warn = (st === 'running' || st === 'paused') && cfg.warn > 0 && rem <= cfg.warn * 1000;
+  const muted = st === 'ringing' && !audioOk() && !otherRinging;
+  const cls = [st, cfg.theme === 'light' ? 'light' : '', warn ? 'warn' : '', rem >= 3600000 ? 'long' : '',
+    view === 'read' ? 'present' : '', muted ? 'muted' : ''].join(' ');
+  if (app.className !== cls) app.className = cls;
+  put($('iPlay'), 'display', st === 'running' ? 'none' : '');
+  put($('iPause'), 'display', st === 'running' ? '' : 'none');
+  $('face').setAttribute('aria-label', st === 'ringing' ? 'Stop the alarm' : st === 'running' ? 'Pause the timer' : 'Start the timer');
+}
+function look() { document.documentElement.style.setProperty('--acc', cfg.acc); }
+
+/* ---------- main loop ---------- */
+function tick() {
+  adopt();
+  const t = now();
+  if (S.status === 'running' && t >= S.endAt) { S.status = 'ringing'; S.ringAt = S.endAt; commit(); }
+  if (S.status === 'ringing' && cfg.auto > 0 && t - S.ringAt > cfg.auto * 60000) { S.status = 'done'; commit(); }
+  alarm(t);
+  render();
+}
+
+/* ---------- settings panel ---------- */
+const F = {min: $('fMin'), sec: $('fSec'), sound: $('fSound'), v0: $('fV0'), step: $('fStep'), every: $('fEvery'),
+  auto: $('fAuto'), warn: $('fWarn'), acc: $('fAcc'), sync: $('fSync')};
+const PRESETS = [10, 60, 120, 180, 300, 600, 900, 1200, 1800, 2700, 3600];
+$('presets').innerHTML = PRESETS.map(s => '<button type="button" data-s="' + s + '">' + (s < 60 ? s + ' s' : s / 60 + ' min') + '</button>').join('');
+function summary() {
+  $('oV0').textContent = cfg.v0 + '%';
+  $('oStep').textContent = '+' + cfg.step + '%';
+  const n = Math.ceil((100 - cfg.v0) / cfg.step);
+  $('summary').textContent = cfg.v0 >= 100 ? 'Rings at full volume every ' + cfg.every + ' s.'
+    : 'Starts at ' + cfg.v0 + '%, rings again ' + cfg.step + '% louder every ' + cfg.every + ' s, and reaches full volume after ' + (n * cfg.every) + ' s.';
+  for (const b of $('presets').children) b.classList.toggle('on', +b.dataset.s === cfg.dur);
+}
+function fill() {
+  F.min.value = Math.floor(cfg.dur / 60); F.sec.value = cfg.dur % 60;
+  F.sound.value = cfg.sound; F.v0.value = cfg.v0; F.step.value = cfg.step; F.every.value = cfg.every;
+  F.auto.value = String(cfg.auto); F.warn.value = String(cfg.warn); F.acc.value = cfg.acc; F.sync.checked = cfg.sync;
+  for (const r of document.querySelectorAll('input[name=theme]')) r.checked = r.value === cfg.theme;
+  summary();
+}
+function readForm() {
+  const wasSync = cfg.sync;
+  cfg.dur = (Number(F.min.value) || 0) * 60 + (Number(F.sec.value) || 0);
+  cfg.sound = F.sound.value; cfg.v0 = +F.v0.value; cfg.step = +F.step.value; cfg.every = +F.every.value;
+  cfg.auto = +F.auto.value; cfg.warn = +F.warn.value; cfg.acc = F.acc.value; cfg.sync = F.sync.checked;
+  const th = document.querySelector('input[name=theme]:checked'); if (th) cfg.theme = th.value;
+  clean(); saveCfg(); look();
+  if (S.status === 'idle') S.dur = cfg.dur * 1000;
+  if (cfg.sync && !wasSync) commit();
+  summary(); render();
+}
+function openSettings() { fill(); $('settings').hidden = false; F.min.focus(); }
+function closeSettings() { readForm(); $('settings').hidden = true; $('face').focus(); }
+
+/* ---------- events ---------- */
+['pointerdown', 'keydown', 'touchstart'].forEach(e => document.addEventListener(e, unlock, {capture: true, passive: true}));
+$('face').addEventListener('click', toggle);
+$('bStart').addEventListener('click', toggle);
+$('bReset').addEventListener('click', reset);
+$('bMinus').addEventListener('click', () => bump(-1));
+$('bPlus').addEventListener('click', () => bump(1));
+$('bGear').addEventListener('click', openSettings);
+$('bStop').addEventListener('click', stop);
+$('bSnooze').addEventListener('click', () => bump(1));
+$('settings').addEventListener('input', readForm);
+$('settings').addEventListener('change', readForm);
+$('settings').addEventListener('submit', e => { e.preventDefault(); closeSettings(); });
+$('presets').addEventListener('click', e => {
+  const b = e.target.closest('button[data-s]'); if (!b) return;
+  cfg.dur = +b.dataset.s; F.min.value = Math.floor(cfg.dur / 60); F.sec.value = cfg.dur % 60; readForm();
+});
+$('tLow').addEventListener('click', () => preview(cfg.v0 / 100));
+$('tHigh').addEventListener('click', () => preview(1));
+document.addEventListener('keydown', e => {
+  if (!$('settings').hidden) { if (e.key === 'Escape') closeSettings(); return; }
+  if (e.target.closest && e.target.closest('#controls')) return;
+  if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggle(); }
+  else if ((e.key === 'Escape' || e.key === 's' || e.key === 'S') && S.status === 'ringing') { e.preventDefault(); stop(); }
+});
+
+/* ---------- start-up ---------- */
+function setView(v) { view = v === 'read' ? 'read' : 'edit'; render(); }
+let booted = false;
+function boot(inOffice) {
+  // Office can answer after the fallback timer has already started us outside Office
+  if (booted && (!inOffice || office)) return;
+  const first = !booted;
+  booted = true; office = inOffice;
+  S = {status: 'idle', dur: 0, endAt: 0, left: 0, ringAt: 0, rev: 0};
+  if (office) {
+    try { docKey = hash(Office.context.document.url || 'untitled'); } catch (e) { docKey = 'untitled'; }
+    try {
+      Office.context.document.getActiveViewAsync(r => { if (r.status === 'succeeded') setView(r.value); });
+      Office.context.document.addHandlerAsync(Office.EventType.ActiveViewChanged, e => setView(e.activeView));
+    } catch (e) {}
+  } else docKey = demo ? 'demo' : 'web';
+  loadCfg(); look();
+  S.dur = cfg.dur * 1000;
+  adopt();
+  // Ignore a countdown left over from an earlier session
+  const t = now(), keep = ((cfg.auto || 60) + 1) * 60000;
+  if ((S.status === 'running' || S.status === 'ringing') && t - S.endAt > keep) S.status = 'done';
+  if (S.status === 'done' && t - Math.max(S.endAt, S.rev) > 15 * 60000) S.status = 'idle';
+  if (S.status === 'paused' && t - S.rev > 12 * 3600000) S.status = 'idle';
+  unlock(); // may stay silent until the first click, depending on the app's sound policy
+  render();
+  if (first) setInterval(tick, 200);
+}
+if (window.Office && Office.onReady) {
+  setTimeout(() => boot(false), 3000);
+  Office.onReady(info => boot(!!info && info.host === Office.HostType.PowerPoint));
+} else boot(false);
+}
+</script>
+</body>
+</html>

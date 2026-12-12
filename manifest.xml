@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Slide Timer: PowerPoint content add-in manifest.
+
+  Set up for GitHub Pages at  https://area-53-website.github.io/slide-timer
+  If you host timer.html somewhere else, change that address everywhere it
+  appears below (4 times; Find and Replace does it in one go). It must start with https://
+-->
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
+           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+           xsi:type="ContentApp">
+  <Id>f6b632f4-4e00-444a-b2c2-3333d38a4141</Id>
+  <Version>1.0.0.0</Version>
+  <ProviderName>Slide Timer</ProviderName>
+  <DefaultLocale>en-US</DefaultLocale>
+  <DisplayName DefaultValue="Slide Timer" />
+  <Description DefaultValue="A countdown timer that sits on your slide. When time is up it rings a soft chime that gets louder every few seconds until you stop it." />
+  <IconUrl DefaultValue="https://area-53-website.github.io/slide-timer/assets/icon-32.png" />
+  <HighResolutionIconUrl DefaultValue="https://area-53-website.github.io/slide-timer/assets/icon-64.png" />
+  <SupportUrl DefaultValue="https://area-53-website.github.io/slide-timer/timer.html" />
+  <Hosts>
+    <Host Name="Presentation" />
+  </Hosts>
+  <DefaultSettings>
+    <SourceLocation DefaultValue="https://area-53-website.github.io/slide-timer/timer.html" />
+    <RequestedWidth>360</RequestedWidth>
+    <RequestedHeight>170</RequestedHeight>
+  </DefaultSettings>
+  <Permissions>ReadWriteDocument</Permissions>
+  <AllowSnapshot>true</AllowSnapshot>
+</OfficeApp>
